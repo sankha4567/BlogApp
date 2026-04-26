@@ -7,9 +7,7 @@ import BackButton from "@/components/BackButton";
 import Link from "next/link";
 import Image from "next/image";
 import { formatDistanceToNow, format } from "date-fns";
-import { sanitizeContent } from "@/lib/uploadImage";
 import type { Metadata } from "next";
-import type { Post } from "@/types";
 
 interface PostDetailProps {
   params: Promise<{ postId: string }>;
@@ -131,7 +129,7 @@ export default async function PostDetailPage({ params }: PostDetailProps) {
 
             {/* Post Content */}
             <div className="prose max-w-none mb-8 whitespace-pre-wrap text-gray-800 dark:text-gray-200 leading-relaxed">
-              {sanitizeContent(post.content)}
+              {post.content}
             </div>
 
             {/* Like Section */}
