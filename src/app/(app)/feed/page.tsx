@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase-server";
 import { getCurrentUser } from "@/lib/helpers";
 import { redirect } from "next/navigation";
-import Navbar from "@/components/Navbar";
 import PostCard from "@/components/PostCard";
 import Pagination from "@/components/Pagination";
 import Link from "next/link";
@@ -42,8 +41,6 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
-      <Navbar user={user} />
-
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 animate-fade-in">

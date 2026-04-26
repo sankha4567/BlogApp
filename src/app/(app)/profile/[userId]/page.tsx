@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase-server";
 import { getCurrentUser } from "@/lib/helpers";
 import { redirect, notFound } from "next/navigation";
-import Navbar from "@/components/Navbar";
 import PostCard from "@/components/PostCard";
 import Pagination from "@/components/Pagination";
 import Link from "next/link";
@@ -98,8 +97,6 @@ export default async function ProfilePage({ params, searchParams }: ProfilePageP
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
-      <Navbar user={currentUser} />
-
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Profile Header */}
         <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 p-6 sm:p-8 mb-8">

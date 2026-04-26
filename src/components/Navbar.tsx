@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase-browser";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import ThemeToggle from "./ThemeToggle";
@@ -22,7 +22,39 @@ export default function Navbar({ user }: NavbarProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
   const supabase = createClient();
+  const isFirstRender = useRef(true);
+  const originPathRef = useRef("/feed");
+
+  useEffect(() => {
+    if (pathname === "/search") {
+      const q = new URLSearchParams(window.location.search).get("q") || "";
+      setSearchQuery(q);
+    } else {
+      originPathRef.current = pathname;
+      setSearchQuery("");
+    }
+  }, [pathname]);
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    const trimmed = searchQuery.trim();
+    const handle = setTimeout(() => {
+      if (!trimmed) {
+        if (pathname === "/search") router.push(originPathRef.current);
+        return;
+      }
+      const target = `/search?q=${encodeURIComponent(trimmed)}&type=posts`;
+      if (pathname === "/search") router.replace(target);
+      else router.push(target);
+    }, 300);
+    return () => clearTimeout(handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

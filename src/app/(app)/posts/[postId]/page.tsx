@@ -1,9 +1,9 @@
 import { createClient } from "@/lib/supabase-server";
 import { getCurrentUser } from "@/lib/helpers";
 import { redirect, notFound } from "next/navigation";
-import Navbar from "@/components/Navbar";
 import LikeButton from "@/components/LikeButton";
 import CommentSection from "@/components/CommentSection";
+import BackButton from "@/components/BackButton";
 import Link from "next/link";
 import Image from "next/image";
 import { formatDistanceToNow, format } from "date-fns";
@@ -68,16 +68,9 @@ export default async function PostDetailPage({ params }: PostDetailProps) {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
-      <Navbar user={user} />
-
       <main className="max-w-3xl mx-auto px-4 py-8">
         {/* Back button */}
-        <Link href="/feed" className="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors mb-6 shadow-sm">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
-          Back to Feed
-        </Link>
+        <BackButton />
 
         <article className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
           {/* Post Image */}
@@ -153,7 +146,16 @@ export default async function PostDetailPage({ params }: PostDetailProps) {
 
         {/* Comments Section */}
         <div className="mt-6">
-          <CommentSection postId={post.id} currentUserId={user.id} userRole={user.role} />
+          <CommentSection
+            postId={post.id}
+            currentUser={{
+              id: user.id,
+              first_name: user.first_name,
+              last_name: user.last_name,
+              profile_picture_url: user.profile_picture_url ?? null,
+            }}
+            userRole={user.role}
+          />
         </div>
       </main>
     </div>

@@ -65,14 +65,16 @@ ALTER TABLE public.comments ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies for profiles
 CREATE POLICY "Profiles are viewable by authenticated users" ON public.profiles FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Users can update own profile" ON public.profiles FOR UPDATE TO authenticated USING (auth.uid() = id);
+CREATE POLICY "Users can update own profile" ON public.profiles FOR UPDATE TO authenticated USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
 CREATE POLICY "Users can insert own profile" ON public.profiles FOR INSERT TO authenticated WITH CHECK (auth.uid() = id);
 
 -- RLS Policies for posts
-CREATE POLICY "Posts are viewable by authenticated users" ON public.posts FOR SELECT TO authenticated USING (deleted_at IS NULL);
+CREATE POLICY "Posts are viewable by authenticated users" ON public.posts FOR SELECT TO authenticated USING (deleted_at IS NULL OR auth.uid() = user_id);
 CREATE POLICY "Users can create posts" ON public.posts FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "Users can update own posts" ON public.posts FOR UPDATE TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own posts" ON public.posts FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can delete own posts" ON public.posts FOR DELETE TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Admins can view all posts" ON public.posts FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin'));
+CREATE POLICY "Admins can update any post" ON public.posts FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin')) WITH CHECK (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin'));
 
 -- RLS Policies for likes
 CREATE POLICY "Likes are viewable by authenticated users" ON public.likes FOR SELECT TO authenticated USING (true);
@@ -80,10 +82,12 @@ CREATE POLICY "Users can insert likes" ON public.likes FOR INSERT TO authenticat
 CREATE POLICY "Users can delete own likes" ON public.likes FOR DELETE TO authenticated USING (auth.uid() = user_id);
 
 -- RLS Policies for comments
-CREATE POLICY "Comments are viewable by authenticated users" ON public.comments FOR SELECT TO authenticated USING (deleted_at IS NULL);
+CREATE POLICY "Comments are viewable by authenticated users" ON public.comments FOR SELECT TO authenticated USING (deleted_at IS NULL OR auth.uid() = user_id);
 CREATE POLICY "Users can create comments" ON public.comments FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "Users can update own comments" ON public.comments FOR UPDATE TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own comments" ON public.comments FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can delete own comments" ON public.comments FOR DELETE TO authenticated USING (auth.uid() = user_id);
+CREATE POLICY "Admins can view all comments" ON public.comments FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin'));
+CREATE POLICY "Admins can update any comment" ON public.comments FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin')) WITH CHECK (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin'));
 
 -- Function to handle new user profile creation
 CREATE OR REPLACE FUNCTION public.handle_new_user()
@@ -130,16 +134,20 @@ CREATE TRIGGER on_like_change
   AFTER INSERT OR DELETE ON public.likes
   FOR EACH ROW EXECUTE FUNCTION public.update_like_count();
 
--- Function to update comment count
+-- Function to update comment count (handles soft-delete via UPDATE on deleted_at)
 CREATE OR REPLACE FUNCTION public.update_comment_count()
 RETURNS TRIGGER AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
     UPDATE posts SET comment_count = comment_count + 1 WHERE id = NEW.post_id;
-    RETURN NEW;
   ELSIF TG_OP = 'DELETE' THEN
     UPDATE posts SET comment_count = comment_count - 1 WHERE id = OLD.post_id;
-    RETURN OLD;
+  ELSIF TG_OP = 'UPDATE' THEN
+    IF OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL THEN
+      UPDATE posts SET comment_count = comment_count - 1 WHERE id = NEW.post_id;
+    ELSIF OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS NULL THEN
+      UPDATE posts SET comment_count = comment_count + 1 WHERE id = NEW.post_id;
+    END IF;
   END IF;
   RETURN NULL;
 END;
@@ -147,7 +155,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 DROP TRIGGER IF EXISTS on_comment_change ON public.comments;
 CREATE TRIGGER on_comment_change
-  AFTER INSERT OR DELETE ON public.comments
+  AFTER INSERT OR UPDATE OR DELETE ON public.comments
   FOR EACH ROW EXECUTE FUNCTION public.update_comment_count();
 
 -- Storage bucket for images

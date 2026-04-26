@@ -23,9 +23,7 @@ test.describe('Create Post', () => {
     const title = uniqueTitle();
     await createPage.fillPost(title, TEST_POST.description, TEST_POST.content, TEST_POST.tags);
     await createPage.publish();
-    // With mocked mutation, the response returns { id: 'mock-post-id' }
-    // The page will try to navigate to /posts/mock-post-id
-    await expect(page).toHaveURL(/\/posts\//, { timeout: 15000 });
+    await expect(page).toHaveURL(/\/feed/, { timeout: 15000 });
   });
 
   test('title and description are required', async ({ page }) => {

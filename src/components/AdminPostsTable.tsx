@@ -29,12 +29,13 @@ export default function AdminPostsTable({ posts }: { posts: Post[] }) {
     if (!confirm("Are you sure you want to delete this post? This action cannot be undone.")) return;
     setDeletingId(postId);
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("posts")
       .update({ deleted_at: new Date().toISOString() })
-      .eq("id", postId);
+      .eq("id", postId)
+      .select("id");
 
-    if (error) {
+    if (error || !data || data.length === 0) {
       toast.error("Failed to delete post");
     } else {
       toast.success("Post deleted");

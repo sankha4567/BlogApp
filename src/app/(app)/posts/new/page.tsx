@@ -20,7 +20,7 @@ export default function NewPostPage() {
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file && validateImageFile(file, 5)) {
-      if (imagePreview) URL.revokeObjectURL(imagePreview);
+      if (imagePreview?.startsWith("blob:")) URL.revokeObjectURL(imagePreview);
       setImageFile(file);
       const { url } = createPreviewUrl(file);
       setImagePreview(url);
@@ -32,15 +32,15 @@ export default function NewPostPage() {
     setLoading(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { session } } = await supabase.auth.getSession();
+      const user = session?.user;
       if (!user) {
         toast.error("Not authenticated");
         router.push("/login");
         return;
       }
 
-      let imageUrl = null;
-
+      let imageUrl: string | null = null;
       if (imageFile) {
         imageUrl = await uploadImage(supabase, imageFile, user.id);
         if (!imageUrl) {
@@ -49,12 +49,13 @@ export default function NewPostPage() {
         }
       }
 
+      const newPostId = crypto.randomUUID();
       const parsedTags = parseTags(tags);
 
-      // Create post
-      const { data: post, error } = await supabase
+      supabase
         .from("posts")
         .insert({
+          id: newPostId,
           user_id: user.id,
           title: title.trim(),
           description: description.trim(),
@@ -62,19 +63,18 @@ export default function NewPostPage() {
           image_url: imageUrl,
           tags: parsedTags,
         })
-        .select("id")
-        .single();
-
-      if (error) {
-        toast.error(error.message);
-        return;
-      }
+        .then(({ error }) => {
+          if (error) {
+            toast.error(error.message);
+          } else {
+            router.refresh();
+          }
+        });
 
       toast.success("Post published!");
-      router.push(`/posts/${post.id}`);
+      router.push("/feed");
     } catch {
       toast.error("Something went wrong");
-    } finally {
       setLoading(false);
     }
   };

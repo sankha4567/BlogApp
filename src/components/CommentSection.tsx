@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { createClient } from "@/lib/supabase-browser";
+import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import toast from "react-hot-toast";
 import Link from "next/link";
@@ -25,18 +26,45 @@ interface Comment {
   replies?: Comment[];
 }
 
+interface CommentUser {
+  id: string;
+  first_name: string;
+  last_name: string;
+  profile_picture_url: string | null;
+}
+
 interface CommentSectionProps {
   postId: string;
-  currentUserId: string;
+  currentUser: CommentUser;
   userRole: string;
 }
 
-export default function CommentSection({ postId, currentUserId, userRole }: CommentSectionProps) {
+function addReplyToTree(comments: Comment[], parentId: string, reply: Comment): Comment[] {
+  return comments.map((c) => {
+    if (c.id === parentId) {
+      return { ...c, replies: [...(c.replies || []), reply] };
+    }
+    if (c.replies && c.replies.length > 0) {
+      return { ...c, replies: addReplyToTree(c.replies, parentId, reply) };
+    }
+    return c;
+  });
+}
+
+function removeFromTree(comments: Comment[], id: string): Comment[] {
+  return comments
+    .filter((c) => c.id !== id)
+    .map((c) =>
+      c.replies && c.replies.length > 0 ? { ...c, replies: removeFromTree(c.replies, id) } : c
+    );
+}
+
+export default function CommentSection({ postId, currentUser, userRole }: CommentSectionProps) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState("");
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
   const supabase = createClient();
+  const router = useRouter();
 
   const fetchComments = useCallback(async () => {
     const { data } = await supabase
@@ -47,15 +75,15 @@ export default function CommentSection({ postId, currentUserId, userRole }: Comm
       .order("created_at", { ascending: true });
 
     if (data) {
-      // Build nested tree
+      const rows = data as Comment[];
       const commentMap = new Map<string, Comment>();
       const rootComments: Comment[] = [];
 
-      data.forEach((c: any) => {
+      rows.forEach((c) => {
         commentMap.set(c.id, { ...c, replies: [] });
       });
 
-      data.forEach((c: any) => {
+      rows.forEach((c) => {
         const comment = commentMap.get(c.id)!;
         if (c.parent_comment_id && commentMap.has(c.parent_comment_id)) {
           commentMap.get(c.parent_comment_id)!.replies!.push(comment);
@@ -73,27 +101,53 @@ export default function CommentSection({ postId, currentUserId, userRole }: Comm
     fetchComments();
   }, [fetchComments]);
 
+  const handleOptimisticAdd = useCallback((parentId: string | null, comment: Comment) => {
+    if (parentId === null) {
+      setComments((prev) => [...prev, comment]);
+    } else {
+      setComments((prev) => addReplyToTree(prev, parentId, comment));
+    }
+  }, []);
+
+  const handleOptimisticRemove = useCallback((id: string) => {
+    setComments((prev) => removeFromTree(prev, id));
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newComment.trim()) return;
-    setSubmitting(true);
+    const content = newComment.trim();
+    if (!content) return;
 
-    const { error } = await supabase
-      .from("comments")
-      .insert({
-        post_id: postId,
-        user_id: currentUserId,
-        content: newComment.trim(),
-      });
+    const tempId = crypto.randomUUID();
+    const optimisticComment: Comment = {
+      id: tempId,
+      post_id: postId,
+      user_id: currentUser.id,
+      parent_comment_id: null,
+      content,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      author: { ...currentUser },
+      replies: [],
+    };
+
+    handleOptimisticAdd(null, optimisticComment);
+    setNewComment("");
+
+    const { error } = await supabase.from("comments").insert({
+      id: tempId,
+      post_id: postId,
+      user_id: currentUser.id,
+      content,
+    });
 
     if (error) {
+      handleOptimisticRemove(tempId);
+      setNewComment(content);
       toast.error("Failed to post comment");
     } else {
-      setNewComment("");
-      toast.success("Comment posted!");
-      fetchComments();
+      router.refresh();
     }
-    setSubmitting(false);
   };
 
   return (
@@ -110,8 +164,8 @@ export default function CommentSection({ postId, currentUserId, userRole }: Comm
           maxLength={5000}
         />
         <div className="flex justify-end">
-          <button type="submit" disabled={submitting || !newComment.trim()} className="btn-primary text-sm">
-            {submitting ? "Posting..." : "Post Comment"}
+          <button type="submit" disabled={!newComment.trim()} className="btn-primary text-sm">
+            Post Comment
           </button>
         </div>
       </form>
@@ -128,9 +182,11 @@ export default function CommentSection({ postId, currentUserId, userRole }: Comm
               key={comment.id}
               comment={comment}
               postId={postId}
-              currentUserId={currentUserId}
+              currentUser={currentUser}
               userRole={userRole}
               onRefresh={fetchComments}
+              onOptimisticAdd={handleOptimisticAdd}
+              onOptimisticRemove={handleOptimisticRemove}
               depth={0}
             />
           ))}
@@ -143,13 +199,24 @@ export default function CommentSection({ postId, currentUserId, userRole }: Comm
 interface CommentItemProps {
   comment: Comment;
   postId: string;
-  currentUserId: string;
+  currentUser: CommentUser;
   userRole: string;
   onRefresh: () => void;
+  onOptimisticAdd: (parentId: string | null, comment: Comment) => void;
+  onOptimisticRemove: (id: string) => void;
   depth: number;
 }
 
-function CommentItem({ comment, postId, currentUserId, userRole, onRefresh, depth }: CommentItemProps) {
+function CommentItem({
+  comment,
+  postId,
+  currentUser,
+  userRole,
+  onRefresh,
+  onOptimisticAdd,
+  onOptimisticRemove,
+  depth,
+}: CommentItemProps) {
   const [replying, setReplying] = useState(false);
   const [editing, setEditing] = useState(false);
   const [replyContent, setReplyContent] = useState("");
@@ -157,8 +224,9 @@ function CommentItem({ comment, postId, currentUserId, userRole, onRefresh, dept
   const [submitting, setSubmitting] = useState(false);
   const [showReplies, setShowReplies] = useState(depth < 2);
   const supabase = createClient();
+  const router = useRouter();
 
-  const isAuthor = comment.user_id === currentUserId;
+  const isAuthor = comment.user_id === currentUser.id;
   const isAdmin = userRole === "admin";
   const canEdit = isAuthor;
   const canDelete = isAuthor || isAdmin;
@@ -166,27 +234,40 @@ function CommentItem({ comment, postId, currentUserId, userRole, onRefresh, dept
 
   const handleReply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!replyContent.trim()) return;
-    setSubmitting(true);
+    const content = replyContent.trim();
+    if (!content) return;
 
-    const { error } = await supabase
-      .from("comments")
-      .insert({
-        post_id: postId,
-        user_id: currentUserId,
-        parent_comment_id: comment.id,
-        content: replyContent.trim(),
-      });
+    const tempId = crypto.randomUUID();
+    const optimisticReply: Comment = {
+      id: tempId,
+      post_id: postId,
+      user_id: currentUser.id,
+      parent_comment_id: comment.id,
+      content,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      author: { ...currentUser },
+      replies: [],
+    };
+
+    onOptimisticAdd(comment.id, optimisticReply);
+    setReplyContent("");
+    setReplying(false);
+
+    const { error } = await supabase.from("comments").insert({
+      id: tempId,
+      post_id: postId,
+      user_id: currentUser.id,
+      parent_comment_id: comment.id,
+      content,
+    });
 
     if (error) {
+      onOptimisticRemove(tempId);
       toast.error("Failed to reply");
     } else {
-      setReplyContent("");
-      setReplying(false);
-      toast.success("Reply posted!");
-      onRefresh();
+      router.refresh();
     }
-    setSubmitting(false);
   };
 
   const handleEdit = async (e: React.FormEvent) => {
@@ -212,16 +293,18 @@ function CommentItem({ comment, postId, currentUserId, userRole, onRefresh, dept
   const handleDelete = async () => {
     if (!confirm("Delete this comment?")) return;
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("comments")
       .update({ deleted_at: new Date().toISOString() })
-      .eq("id", comment.id);
+      .eq("id", comment.id)
+      .select("id");
 
-    if (error) {
+    if (error || !data || data.length === 0) {
       toast.error("Failed to delete comment");
     } else {
       toast.success("Comment deleted");
       onRefresh();
+      router.refresh();
     }
   };
 
@@ -312,7 +395,7 @@ function CommentItem({ comment, postId, currentUserId, userRole, onRefresh, dept
               autoFocus
             />
             <div className="flex gap-2">
-              <button type="submit" disabled={submitting} className="btn-primary text-xs py-1 px-3">
+              <button type="submit" disabled={!replyContent.trim()} className="btn-primary text-xs py-1 px-3">
                 Reply
               </button>
               <button type="button" onClick={() => setReplying(false)} className="btn-secondary text-xs py-1 px-3">
@@ -339,9 +422,11 @@ function CommentItem({ comment, postId, currentUserId, userRole, onRefresh, dept
                 key={reply.id}
                 comment={reply}
                 postId={postId}
-                currentUserId={currentUserId}
+                currentUser={currentUser}
                 userRole={userRole}
                 onRefresh={onRefresh}
+                onOptimisticAdd={onOptimisticAdd}
+                onOptimisticRemove={onOptimisticRemove}
                 depth={depth + 1}
               />
             ))

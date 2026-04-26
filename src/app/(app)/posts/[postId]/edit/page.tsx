@@ -103,24 +103,20 @@ export default function EditPostPage({ params }: EditPostPageProps) {
     if (!confirm("Are you sure you want to delete this post?")) return;
     setDeleting(true);
 
-    try {
-      const { error } = await supabase
-        .from("posts")
-        .update({ deleted_at: new Date().toISOString() })
-        .eq("id", postId);
+    supabase
+      .from("posts")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", postId)
+      .then(({ error }) => {
+        if (error) {
+          toast.error(error.message);
+        } else {
+          router.refresh();
+        }
+      });
 
-      if (error) {
-        toast.error(error.message);
-        return;
-      }
-
-      toast.success("Post deleted");
-      router.push("/feed");
-    } catch {
-      toast.error("Something went wrong");
-    } finally {
-      setDeleting(false);
-    }
+    toast.success("Post deleted");
+    router.push("/feed");
   };
 
   return (

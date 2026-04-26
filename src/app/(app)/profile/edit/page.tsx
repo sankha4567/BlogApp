@@ -105,7 +105,7 @@ export default function EditProfilePage() {
           <div className="flex flex-col items-center">
             <div className="w-24 h-24 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-3xl overflow-hidden mb-3">
               {imagePreview ? (
-                <img src={imagePreview} alt="" className="w-full h-full object-cover" />
+                <img src={imagePreview} alt={firstName || "Avatar"} className="w-full h-full object-cover" />
               ) : (
                 <span>{firstName?.[0]?.toUpperCase() || "U"}</span>
               )}

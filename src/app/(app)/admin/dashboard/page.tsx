@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase-server";
 import { getCurrentUser } from "@/lib/helpers";
 import { redirect } from "next/navigation";
-import Navbar from "@/components/Navbar";
 import AdminPostsTable from "@/components/AdminPostsTable";
 import Pagination from "@/components/Pagination";
 import Link from "next/link";
@@ -43,8 +42,6 @@ export default async function AdminDashboard({ searchParams }: AdminDashboardPro
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
-      <Navbar user={user} />
-
       <main className="max-w-7xl mx-auto px-4 py-8">
         <div className="flex items-center justify-between mb-8">
           <div>

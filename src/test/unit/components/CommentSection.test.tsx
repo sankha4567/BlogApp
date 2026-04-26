@@ -70,14 +70,14 @@ describe("CommentSection", () => {
 
   it("renders the Comments heading", () => {
     render(
-      <CommentSection postId="post-1" currentUserId="user-1" userRole="user" />
+      <CommentSection postId="post-1" currentUser={{ id: "user-1", first_name: "Test", last_name: "User", profile_picture_url: null }} userRole="user" />
     );
     expect(screen.getByText("Comments")).toBeInTheDocument();
   });
 
   it("renders the comment form", () => {
     render(
-      <CommentSection postId="post-1" currentUserId="user-1" userRole="user" />
+      <CommentSection postId="post-1" currentUser={{ id: "user-1", first_name: "Test", last_name: "User", profile_picture_url: null }} userRole="user" />
     );
     expect(screen.getByPlaceholderText("Write a comment...")).toBeInTheDocument();
     expect(screen.getByText("Post Comment")).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe("CommentSection", () => {
 
   it("disables Post Comment button when textarea is empty", () => {
     render(
-      <CommentSection postId="post-1" currentUserId="user-1" userRole="user" />
+      <CommentSection postId="post-1" currentUser={{ id: "user-1", first_name: "Test", last_name: "User", profile_picture_url: null }} userRole="user" />
     );
     const button = screen.getByText("Post Comment");
     expect(button).toBeDisabled();
@@ -93,7 +93,7 @@ describe("CommentSection", () => {
 
   it("renders comments after loading", async () => {
     render(
-      <CommentSection postId="post-1" currentUserId="user-1" userRole="user" />
+      <CommentSection postId="post-1" currentUser={{ id: "user-1", first_name: "Test", last_name: "User", profile_picture_url: null }} userRole="user" />
     );
     await waitFor(() => {
       expect(screen.getByText("Great post!")).toBeInTheDocument();
@@ -103,7 +103,7 @@ describe("CommentSection", () => {
 
   it("renders author names on comments", async () => {
     render(
-      <CommentSection postId="post-1" currentUserId="user-1" userRole="user" />
+      <CommentSection postId="post-1" currentUser={{ id: "user-1", first_name: "Test", last_name: "User", profile_picture_url: null }} userRole="user" />
     );
     await waitFor(() => {
       expect(screen.getByText("John Doe")).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe("CommentSection", () => {
 
   it("shows Edit button only for own comments", async () => {
     render(
-      <CommentSection postId="post-1" currentUserId="user-1" userRole="user" />
+      <CommentSection postId="post-1" currentUser={{ id: "user-1", first_name: "Test", last_name: "User", profile_picture_url: null }} userRole="user" />
     );
     await waitFor(() => {
       // user-1 authored c1, so Edit should appear once
@@ -124,7 +124,7 @@ describe("CommentSection", () => {
 
   it("shows Delete for own comments (user)", async () => {
     render(
-      <CommentSection postId="post-1" currentUserId="user-1" userRole="user" />
+      <CommentSection postId="post-1" currentUser={{ id: "user-1", first_name: "Test", last_name: "User", profile_picture_url: null }} userRole="user" />
     );
     await waitFor(() => {
       // user-1 can only delete their own comment (c1)
@@ -135,7 +135,7 @@ describe("CommentSection", () => {
 
   it("admin can delete all comments but only edit own", async () => {
     render(
-      <CommentSection postId="post-1" currentUserId="user-1" userRole="admin" />
+      <CommentSection postId="post-1" currentUser={{ id: "user-1", first_name: "Test", last_name: "User", profile_picture_url: null }} userRole="admin" />
     );
     await waitFor(() => {
       // Admin (user-1) can delete both, but edit only own (c1)
@@ -148,7 +148,7 @@ describe("CommentSection", () => {
 
   it("shows Reply button on comments", async () => {
     render(
-      <CommentSection postId="post-1" currentUserId="user-1" userRole="user" />
+      <CommentSection postId="post-1" currentUser={{ id: "user-1", first_name: "Test", last_name: "User", profile_picture_url: null }} userRole="user" />
     );
     await waitFor(() => {
       const replyButtons = screen.getAllByText("Reply");
@@ -159,7 +159,7 @@ describe("CommentSection", () => {
   it("shows no comments message when empty", async () => {
     mockQueryResult = { data: [], error: null };
     render(
-      <CommentSection postId="post-1" currentUserId="user-1" userRole="user" />
+      <CommentSection postId="post-1" currentUser={{ id: "user-1", first_name: "Test", last_name: "User", profile_picture_url: null }} userRole="user" />
     );
     await waitFor(() => {
       expect(
